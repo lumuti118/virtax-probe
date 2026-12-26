@@ -1,0 +1,43 @@
+name: probe
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Probe kernel and /dev/kvm
+        shell: bash
+        run: |
+          set -u
+          kernel="$(uname -r)"
+          base="${kernel%%-*}"
+          major="${base%%.*}"
+          rest="${base#*.}"
+          minor="${rest%%.*}"
+          echo "Kernel: $kernel"
+          echo "Kernel version: $major.$minor (required: >= 6.17)"
+          uname -a
+          if [ -e /dev/kvm ]; then
+            ls -l /dev/kvm
+            kvm="present"
+          else
+            echo "/dev/kvm: missing"
+            kvm="missing"
+          fi
+          if { [ "$major" -gt 6 ] || { [ "$major" -eq 6 ] && [ "$minor" -ge 17 ]; }; } && [ "$kvm" = "present" ]; then
+            result="PASS"
+          else
+            result="FAIL"
+          fi
+          echo "RESULT: $result"
+          {
+            echo "## Virtax probe"
+            echo ""
+            echo "- Kernel: $kernel (required: >= 6.17)"
+            echo "- /dev/kvm: $kvm"
+            echo "- Result: **$result**"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$result" = "PASS" ]
